@@ -44,7 +44,8 @@ class CoverageResult(unittest.TextTestResult):
                 path.is_relative_to(self.root / "app")
                 and not path.is_relative_to(self.root / "app" / "triage")
                 and path.suffix == ".py"
-                and path not in {self.root / "app" / "demo.py", self.root / "app" / "restart_demo.py"}
+                and path
+                not in {self.root / "app" / "demo.py", self.root / "app" / "restart_demo.py"}
             ):
                 return path.relative_to(self.root).as_posix()
         except ValueError, OSError:

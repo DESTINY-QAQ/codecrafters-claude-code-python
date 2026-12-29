@@ -13,6 +13,25 @@ jobs:
           python-version: "3.14"
       - run: python -m pip install uv
       - run: uv sync --locked
-      - run: uv run --locked python -m unittest discover -s tests -v
+      - name: Run tests with failure localization
+        run: uv run --locked python -m app.triage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: triage
+          path: triage.json
+          retention-days: 7
+          if-no-files-found: error
       - run: uv run --locked python -m app.demo
       - run: uv run --locked python -m app.restart_demo
+      - name: Reproduce six known regressions in isolated directories
+        run: uv run --locked python -m bench.run
+      - name: Check deterministic ranking and context size
+        run: uv run --locked python -m app.triage.gate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-localization
+          path: benchmark.json
+          retention-days: 7
+          if-no-files-found: warn
