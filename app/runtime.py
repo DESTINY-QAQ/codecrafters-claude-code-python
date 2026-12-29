@@ -120,7 +120,7 @@ class Task:
             raise TaskError("deadline")
         return remaining
 
-    def complete(self, messages):
+    def complete(self, messages, *, diagnosis=False):
         try:
             size = len(json.dumps(messages, ensure_ascii=False).encode())
         except UnicodeError, RecursionError, TypeError:
@@ -130,7 +130,7 @@ class Task:
         for attempt in range(3):
             if self.stats.requests >= self.max_requests:
                 raise TaskError("request_limit")
-            timeout = min(30.0, self.remaining())
+            timeout = min(120.0 if diagnosis else 30.0, self.remaining())
             self.stats.requests += 1
             self.stats.retries += int(attempt > 0)
             self.save("request")
@@ -138,8 +138,15 @@ class Task:
                 result = self.client.chat.completions.create(
                     model=self.model,
                     messages=messages,
-                    tools=self.workspace.schemas(),
-                    max_tokens=1024,
+                    **(
+                        {
+                            "response_format": {"type": "json_object"},
+                            "temperature": 0,
+                            "max_tokens": 96,
+                        }
+                        if diagnosis
+                        else {"tools": self.workspace.schemas(), "max_tokens": 1024}
+                    ),
                     timeout=timeout,
                 )
             except openai.APIStatusError as exc:
