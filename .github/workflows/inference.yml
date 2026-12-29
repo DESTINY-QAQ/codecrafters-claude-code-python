@@ -1,6 +1,11 @@
 name: Cloud inference experiment
 on:
   workflow_dispatch:
+    inputs:
+      experiment:
+        type: choice
+        options: [order, context]
+        default: order
   push:
     branches: [feat/reliable-api]
     paths: ['bench/**', '.github/workflows/inference.yml']
@@ -24,6 +29,8 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked python -m unittest discover -s tests
       - run: bash bench/cloud.sh
+        env:
+          EXPERIMENT: ${{ inputs.experiment }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

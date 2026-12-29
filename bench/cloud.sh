@@ -27,4 +27,8 @@ for i in {1..60}; do
   sleep 1
 done
 curl -fsS http://127.0.0.1:8099/health
-uv run --locked python -m bench.run --local-api
+if [[ "${EXPERIMENT:-order}" == order ]]; then
+  uv run --locked python -m bench.order
+else
+  uv run --locked python -m bench.run --local-api
+fi
