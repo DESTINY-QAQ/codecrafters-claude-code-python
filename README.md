@@ -1,3 +1,42 @@
+# OpenRouter 编程助手 · 可控的 API 调用与工具执行
+
+基于 CodeCrafters Python 练习扩展的本地命令行助手。可以读取项目文件、按技能模板发起任务，显式授权后可以修改文件或执行指定命令。适合演示编程 Agent 如何处理限流、工具重复和失败恢复。
+
+[工程案例与三分钟演示](docs/api-reliability.md) · [请求与工具循环](app/runtime.py) · [本地 HTTP 验收](tests/test_http_cli.py)
+
+## 先试故障演示
+
+仓库使用 Python 3.14 和 uv。安装依赖后，故障演示和回归测试都无需 API 密钥，不访问模型服务。
+
+```powershell
+uv sync --locked
+uv run --locked python -m app.demo
+uv run --locked python -m unittest discover -s tests -v
+```
+
+演示依次复现 429 后恢复、重复读取同一文件、401 鉴权失败。观察输出里的 `requests`、`retries` 和 `tool_calls`。第一次试验共发起 3 次模拟请求，其中重试 1 次，文件只读取 1 次。
+
+## 使用真实 API
+
+先在本机配置环境变量 `OPENROUTER_API_KEY`。默认连接 OpenRouter，沿用原模型配置，可通过 `--model` 选择模型。兼容端点可通过 `OPENROUTER_BASE_URL` 指定，请确认该地址可信。提示词、技能元数据、选中的技能正文、读取内容和工具结果会发往配置的端点，可能产生费用。
+
+```powershell
+uv run --locked python -m app.main -p "读取 pyproject.toml，解释项目要求的 Python 版本和直接依赖" --stats
+uv run --locked python -m app.main -p "运行单元测试并总结失败项" --allow-command "python -m unittest discover -s tests" --stats
+```
+
+| 选项 | 行为 |
+|---|---|
+| `--max-requests 8` | 整个任务最多尝试 8 次 API 请求，含重试，可设 1 至 30 |
+| `--seconds 60` | 默认 60 秒任务预算，可设 1 至 300，按剩余时间控制下一步 |
+| `--stats` | 标准输出仅保留答案，标准错误额外输出 JSON 统计，失败时附错误码 |
+| `--allow-write` | 开启 Write，允许在工程内创建或替换文件，建议先保存工作区差异 |
+| `--allow-command` | 可多次指定。模型只能选择列出的完整命令，每条每次任务最多一次，直接启动子进程 |
+
+默认仅提供 Read。文件工具使用工程相对路径和正斜杠，禁止越界、符号链接及部分敏感路径。读写单文件上限 16 KiB，命令回传最多 16 KiB，消息历史序列化上限 96 KiB。每次请求最多生成 1024 个 Token。工具和授权命令仅适用于可信工程，命令仍具有当前用户权限。
+
+本分支修改了原练习的默认写入和命令权限。需要原挑战行为时请使用原分支。以下保留 CodeCrafters 来源及技能练习说明。
+
 [![progress-banner](https://backend.codecrafters.io/progress/claude-code/21244232-1ee2-4e58-a2eb-c6d97d895a2a)](https://app.codecrafters.io/users/DESTINY-QAQ?r=2qF)
 
 This is a starting point for Python solutions to the
@@ -115,4 +154,4 @@ Respond with exactly one word: blueberry
 只加载被点名技能的正文，其他技能保持名称和描述级别，避免冲突指令。
 未知技能、非法名称或缺失 frontmatter 标记会在请求模型前报错。
 正文内部的 Markdown 分隔线会被保留。
-本关尚不替换 `$ARGUMENTS` 或 `$1`，参数替换属于下一关 WD2。
+本分支支持 `/review src/app.py` 形式的参数。若正文含 `$ARGUMENTS`，则替换为命令后面的文本，否则将参数追加到正文末尾。未传参数时保留原文。暂未实现 `$1` 等位置参数。
