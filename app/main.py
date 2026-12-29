@@ -1,13 +1,16 @@
 import argparse
 import json
 import os
+import sqlite3
 import sys
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 import yaml
 from openai import OpenAI
 
+from app.checkpoint import CheckpointError, binding, session
 from app.runtime import Task, TaskError
 from app.tools import Workspace
 
@@ -102,7 +105,11 @@ def resolve_skill_prompt(prompt, skills_dir=Path(".claude/skills")):
 
 def main():
     p = argparse.ArgumentParser(description="OpenRouter coding assistant for a trusted project")
-    p.add_argument("-p", required=True)
+    action = p.add_mutually_exclusive_group(required=True)
+    action.add_argument("-p")
+    action.add_argument("--resume", metavar="NAME", help="Resume an existing task")
+    action.add_argument("--forget", metavar="NAME", help="Delete one saved task for this project")
+    p.add_argument("--session", metavar="NAME", help="Save task history locally (plaintext)")
     p.add_argument("--model", default="anthropic/claude-haiku-4.5")
     p.add_argument("--max-requests", type=int, default=8, help="Total attempts, including retries")
     p.add_argument("--seconds", type=int, default=60, help="Task time budget")
@@ -114,19 +121,49 @@ def main():
     args = p.parse_args()
     if not 1 <= args.max_requests <= 30 or not 1 <= args.seconds <= 300:
         p.error("Expected --max-requests 1..30 and --seconds 1..300")
-    try:
-        user_prompt = resolve_skill_prompt(args.p)
-    except (ValueError, OSError, UnicodeError) as error:
-        p.error(str(error))
-    if not API_KEY:
-        p.error("OPENROUTER_API_KEY is not set")
+    if args.session is not None and args.p is None:
+        p.error("--session requires -p")
     workspace = Workspace(Path.cwd(), write=args.allow_write, commands=args.allow_command)
-    messages = []
-    skill_system_prompt = build_skill_system_prompt()
-    if skill_system_prompt:
-        messages.append({"role": "system", "content": skill_system_prompt})
-    messages.append({"role": "user", "content": user_prompt})
+    config = binding(workspace, args.model, BASE_URL, args.max_requests)
+    name = next(
+        (item for item in (args.session, args.resume, args.forget) if item is not None), None
+    )
+    context = (
+        session(name, config, create=args.session is not None)
+        if name is not None
+        else nullcontext()
+    )
+    try:
+        with context as checkpoint:
+            if args.forget is not None:
+                checkpoint.forget()
+                print("Session deleted")
+                return
+            if args.resume is not None:
+                data = checkpoint.load()
+                if data["phase"] == "done":
+                    print(data["answer"])
+                    if args.stats:
+                        print(
+                            json.dumps({**data["stats"], "outcome": "replayed", "elapsed_ms": 0}),
+                            file=sys.stderr,
+                        )
+                    return
+            messages = []
+            if args.p is not None:
+                user_prompt = resolve_skill_prompt(args.p)
+                skill_system_prompt = build_skill_system_prompt()
+                if skill_system_prompt:
+                    messages.append({"role": "system", "content": skill_system_prompt})
+                messages.append({"role": "user", "content": user_prompt})
+            if not API_KEY:
+                p.error("OPENROUTER_API_KEY is not set")
+            run_task(args, workspace, messages, checkpoint)
+    except (ValueError, OSError, sqlite3.Error, CheckpointError) as error:
+        p.error(str(error))
 
+
+def run_task(args, workspace, messages, checkpoint):
     # All retries are counted by Task, including rate limits.
     client = OpenAI(api_key=API_KEY, base_url=BASE_URL, max_retries=0)
     task = Task(
@@ -134,8 +171,8 @@ def main():
     )
     outcome = "ok"
     try:
-        print(task.run(messages))
-    except TaskError as exc:
+        print(task.run(messages, checkpoint=checkpoint, resume=args.resume is not None))
+    except (TaskError, CheckpointError) as exc:
         outcome = str(exc)
         print(f"Task failed: {outcome}", file=sys.stderr)
         raise SystemExit(1) from None

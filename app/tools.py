@@ -1,5 +1,6 @@
 """Explicit workspace permissions for a local, trusted project."""
 
+import hashlib
 import os
 import shlex
 import subprocess
@@ -36,6 +37,19 @@ class Workspace:
         self.write = write
         self.commands = tuple(commands)
         self.executed = set()
+        self.files = {}
+
+    def unchanged(self, files):
+        """Reject stale context before resuming, including missing or replaced files."""
+        for name, digest in files.items():
+            try:
+                with self.path(name).open("rb") as stream:
+                    data = stream.read(MAX_BYTES + 1)
+                if hashlib.sha256(data).hexdigest() != digest:
+                    return False
+            except ToolError, OSError, ValueError:
+                return False
+        return True
 
     def schemas(self):
         result = [schema("Read", "Read a UTF-8 project file using its relative path.", "file_path")]
@@ -98,7 +112,9 @@ class Workspace:
                     content = file.read(MAX_BYTES + 1)
                 if len(content) > MAX_BYTES:
                     raise ToolError("file_too_large")
-                return content.decode("utf-8")
+                text = content.decode("utf-8")
+                self.files[args["file_path"]] = hashlib.sha256(content).hexdigest()
+                return text
             content = args["content"].encode("utf-8")
             if len(content) > MAX_BYTES:
                 raise ToolError("file_too_large")
@@ -112,6 +128,7 @@ class Workspace:
                     os.replace(temporary, path)
                 finally:
                     temporary.unlink(missing_ok=True)
+            self.files[args["file_path"]] = hashlib.sha256(content).hexdigest()
             return "File written successfully"
         except FileNotFoundError:
             raise ToolError("file_not_found") from None

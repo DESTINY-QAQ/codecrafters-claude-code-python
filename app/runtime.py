@@ -57,6 +57,62 @@ class Task:
         self.started = time.monotonic()
         self.deadline = self.started + seconds
         self.stats = Stats()
+        self.checkpoint = None
+        self.previous = None
+        self.pending = []
+
+    def save(self, phase, answer=None):
+        if self.checkpoint is not None:
+            self.checkpoint.save(
+                phase=phase,
+                messages=self.messages,
+                pending=self.pending,
+                previous=self.previous,
+                executed=sorted(self.workspace.executed),
+                files=self.workspace.files,
+                stats=asdict(self.stats),
+                answer=answer,
+            )
+
+    def run(self, messages, *, checkpoint=None, resume=False):
+        self.checkpoint = checkpoint
+        self.messages = messages
+        if resume:
+            data = checkpoint.load()
+            self.stats = Stats(**data["stats"])
+            if data["phase"] == "done":
+                return data["answer"]
+            if not self.workspace.unchanged(data["files"]):
+                raise TaskError("workspace_changed")
+            self.workspace.files = data["files"]
+            self.workspace.executed = set(data["executed"])
+            self.messages = data["messages"]
+            self.previous = data["previous"]
+            self.pending = data["pending"]
+            if data["phase"] == "request":
+                self.stats.usage_complete = False
+        else:
+            self.save("ready")
+        if self.pending:
+            self.execute_pending()
+        return self.loop(self.messages)
+
+    def execute_pending(self):
+        while self.pending:
+            call_id, name, data = self.pending[0]
+            remaining = self.remaining()
+            # A crash after this barrier makes the effect uncertain. Never retry it automatically.
+            if name in {"Write", "Bash"}:
+                self.save("executing")
+            self.stats.tool_calls += 1
+            try:
+                result = self.workspace.execute(name, data, remaining)
+            except ToolError as exc:
+                self.stats.tool_errors += 1
+                result = json.dumps({"ok": False, "error": str(exc)})
+            self.messages.append({"role": "tool", "tool_call_id": call_id, "content": result})
+            self.pending.pop(0)
+            self.save("ready")
 
     def remaining(self):
         remaining = self.deadline - time.monotonic()
@@ -77,6 +133,7 @@ class Task:
             timeout = min(30.0, self.remaining())
             self.stats.requests += 1
             self.stats.retries += int(attempt > 0)
+            self.save("request")
             try:
                 result = self.client.chat.completions.create(
                     model=self.model,
@@ -119,8 +176,7 @@ class Task:
                 self.remaining()
                 return result
 
-    def run(self, messages):
-        previous = None
+    def loop(self, messages):
         while True:
             response = self.complete(messages)
             choices = getattr(response, "choices", None)
@@ -136,6 +192,7 @@ class Task:
                 text = getattr(message, "content", None)
                 if not isinstance(text, str) or not text.strip():
                     raise TaskError("invalid_response")
+                self.save("done", text)
                 return text
 
             if reason not in ("tool_calls", None):
@@ -165,17 +222,11 @@ class Task:
                 except ValueError, RecursionError:
                     data = None
                 plan.append((call_id, name, data))
-            fingerprint = [(name, data) for _, name, data in plan]
-            if fingerprint == previous:
+            fingerprint = [[name, data] for _, name, data in plan]
+            if fingerprint == self.previous:
                 raise TaskError("repeated_plan")
-            previous = fingerprint
+            self.previous = fingerprint
+            self.pending = plan
             messages.append(message.model_dump(exclude_none=True))
-            for call_id, name, data in plan:
-                remaining = self.remaining()
-                self.stats.tool_calls += 1
-                try:
-                    result = self.workspace.execute(name, data, remaining)
-                except ToolError as exc:
-                    self.stats.tool_errors += 1
-                    result = json.dumps({"ok": False, "error": str(exc)})
-                messages.append({"role": "tool", "tool_call_id": call_id, "content": result})
+            self.save("ready")
+            self.execute_pending()

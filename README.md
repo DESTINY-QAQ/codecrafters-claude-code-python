@@ -4,6 +4,14 @@
 
 [工程案例与三分钟演示](docs/api-reliability.md) · [请求与工具循环](app/runtime.py) · [本地 HTTP 验收](tests/test_http_cli.py)
 
+## 断点恢复
+
+执行 `uv run --locked python -m app.restart_demo`，观察同一个写文件动作在两个中断时间点的恢复行为。离线演示只使用临时目录和模拟响应。
+
+真实任务可在原命令后加 `--session review01`，用 `uv run --locked python -m app.main --resume review01` 继续。未指定名字时保持原有无存档行为。启用存档会在用户主目录明文保存任务内容。遇到 `outcome_unknown` 先核对文件或命令结果。
+
+[恢复流程图、实操、故障解释与面试追问](docs/recovery.md)
+
 ## 先试故障演示
 
 仓库使用 Python 3.14 和 uv。安装依赖后，故障演示和回归测试都无需 API 密钥，不访问模型服务。
