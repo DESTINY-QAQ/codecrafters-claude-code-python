@@ -4,11 +4,11 @@ on:
     inputs:
       experiment:
         type: choice
-        options: [order, context]
-        default: order
+        options: [challenge, order, context]
+        default: challenge
   push:
     branches: [feat/reliable-api]
-    paths: ['bench/**', '.github/workflows/inference.yml']
+    paths: ['bench/challenge.py', 'bench/cloud.sh', '.github/workflows/inference.yml']
 permissions:
   contents: read
 concurrency:

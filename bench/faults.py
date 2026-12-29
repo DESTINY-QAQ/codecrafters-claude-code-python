@@ -51,7 +51,7 @@ CASES = [
 
 
 @contextmanager
-def failure(case):
+def failure(case, *, extras=()):
     name, module, anchor, mutant, suite = case
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
@@ -64,6 +64,10 @@ def failure(case):
         relative = f"app/{module}.py"
         path = root / relative
         source = path.read_text(encoding="utf-8")
+        for before, after in extras:
+            if source.count(before) != 1 or before.count("\n") != after.count("\n"):
+                raise ValueError(f"Update distractor: {name}")
+            source = source.replace(before, after)
         if source.count(anchor) != 1:
             raise ValueError(f"Update changed fixture: {name}")
         line = source[: source.index(anchor)].count("\n") + 1
