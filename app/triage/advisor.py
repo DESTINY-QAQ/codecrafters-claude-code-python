@@ -74,6 +74,13 @@ def prompt(root, issue, full=False):
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}]
 
 
+def unique_fields(pairs):
+    data = dict(pairs)
+    if len(data) != len(pairs):
+        raise ValueError("invalid_output")
+    return data
+
+
 def advise(client, root, issue, model, *, full=False, max_requests=2, compact=False):
     """Return only a verified index into local evidence. Keep the static list on any failure."""
     task = Task(client, Workspace(root), model=model, max_requests=max_requests, seconds=125)
@@ -88,7 +95,7 @@ def advise(client, root, issue, model, *, full=False, max_requests=2, compact=Fa
         choice = response.choices[0]
         if choice.finish_reason != "stop" or choice.message.tool_calls:
             raise ValueError("invalid_output")
-        data = json.loads(choice.message.content)
+        data = json.loads(choice.message.content, object_pairs_hook=unique_fields)
         index = data.get("candidate")
         why = data.get("why")
         if type(index) is not int or not 0 <= index <= len(issue["candidates"]):
@@ -135,16 +142,22 @@ def verify_order(client, root, issue, model, budget):
         return {**result, "outcome": "no_alternative"}
     if budget < 2:
         return {**result, "outcome": "budget_exhausted"}
-    for reverse in (False, True):
-        view = {**issue, "candidates": candidates[::-1] if reverse else candidates}
+    # Reversal leaves the center of an odd list fixed. This rotation moves every ID.
+    for shift in (0, len(candidates) // 2):
+        view = {**issue, "candidates": candidates[shift:] + candidates[:shift]}
         reply = advise(client, root, view, model, compact=True, max_requests=1)
         result["requests"] += reply["requests"]
+        reply["shift"] = shift
         result["checks"].append(reply)
         number = reply["candidate"]
         if number is None:
             return {**result, "outcome": reply["outcome"]}
-        reply["original_rank"] = len(candidates) + 1 - number if reverse else number
+        reply["original_rank"] = (number - 1 + shift) % len(candidates) + 1
     a, b = result["checks"]
     if a["original_rank"] != b["original_rank"]:
         return {**result, "outcome": "order_disagreement"}
-    return {**result, "candidate": a["original_rank"], "outcome": "order_agreement"}
+    # A stable unsupported prediction was still wrong in the rotation study.
+    # Keep dissent in the audit log without promoting it to a recommendation.
+    if a["original_rank"] != 1:
+        return {**result, "outcome": "local_conflict"}
+    return {**result, "candidate": 1, "outcome": "order_agreement"}

@@ -4,6 +4,20 @@
 
 [工程案例与三分钟演示](docs/api-reliability.md) · [请求与工具循环](app/runtime.py) · [本地 HTTP 验收](tests/test_http_cli.py)
 
+## 先看 Git 回归定位演示
+
+一次提交改动三处，哪一处引发回归？在独立目录逐段撤销、单独加回并重复对照。定位成功就跳过模型请求，测试仍保持失败。两个命令分别演示单点定位和两个错误导致的误判风险，使用临时 Git 仓库，无需模型密钥。
+
+```powershell
+uv sync --locked
+uv run --locked python -m bench.git_demo
+uv run --locked python -m bench.git_demo --two-faults
+```
+
+在当前工程对比未提交修改可运行 `uv run --locked python -m app.triage --probe-base HEAD`。限可信项目，会重复执行测试。8 个新合成样例中，逐段复测通过 64 次独立运行定位了 8 个注入点。另一次实验中，模型 34 次调用中有 25 次选择了列表首项。只有一组在所有轮换中始终选同一函数，且该函数选错了。
+
+[三分钟讲解、限制与复现方法](docs/change-isolation.md) · [轮换实验记录](docs/measurements/challenge.json) · [复测记录](docs/measurements/isolation.json)
+
 ## CI 失败定位与模型复核
 
 当一条测试同时涉及文件写入、429 重试与 Token 计量，如何找出先查哪个函数？诊断器对比通过和失败测试覆盖的代码，结合断言字段和异常栈给出最多 5 个候选与复测命令。默认离线运行。模型只在明确启用时参与复核，不能执行工具或改变测试结论。
@@ -17,7 +31,7 @@ uv run --locked python -m app.triage
 
 前两条演示分别复现定位成功和首选失误，全部改动只发生在临时副本。最后一条命令运行测试并生成 triage.json。
 
-**真实推理实验**　GitHub Actions 临时运行 Qwen2.5-Coder-1.5B，共 24 次 API 请求。6 个注入故障中，本地首选命中 4 个，前五覆盖全部。第一轮片段输入减少 78.91%，模型命中从 3 个降至 2 个。第二轮交换候选顺序后，6 组只有 1 组选中相同函数。因此常规 CI 只用本地诊断，另提供 --verify-order 按需检查判断是否稳定。
+**前两轮推理实验**　GitHub Actions 临时运行 Qwen2.5-Coder-1.5B，共 24 次 API 请求。6 个注入故障中，本地首选命中 4 个，前五覆盖全部。第一轮片段输入减少 78.91%，模型命中从 3 个降至 2 个。第二轮交换候选顺序后，6 组只有 1 组选中相同函数。因此常规 CI 只用本地诊断，另提供 --verify-order 按需检查判断是否稳定。
 
 [三分钟复现、实验设计与数据边界](docs/ci-diagnosis.md) · [上下文对照](docs/measurements/context.json) · [顺序对照](docs/measurements/order.json)
 

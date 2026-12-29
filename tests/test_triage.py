@@ -219,8 +219,8 @@ class TriageTests(unittest.TestCase):
         self.assertEqual(advice["outcome"], "invalid_output")
         self.assertIsNone(advice["candidate"])
 
-    def test_order_check_replays_cloud_predictions(self):
-        from app.triage.advisor import verify_order
+    def test_historical_reverse_probe_replays_cloud_predictions(self):
+        from bench.order import compare
 
         snapshot = Path(__file__).resolve().parents[1] / "docs/measurements/order.json"
         data = json.loads(snapshot.read_text(encoding="utf-8"))
@@ -233,14 +233,61 @@ class TriageTests(unittest.TestCase):
                     ]
                 )
                 issue = {**self.issue, "candidates": self.issue["candidates"] * row["count"]}
-                advice = verify_order(client, self.root, issue, "replay", 2)
-                self.assertEqual(advice["requests"], 2)
+                choices = [compare(client, self.root, issue, reverse) for reverse in (False, True)]
                 self.assertEqual(
-                    advice["candidate"], row["forward"]["original_rank"] if row["agreed"] else None
+                    [item["original_rank"] for item in choices],
+                    [row[k]["original_rank"] for k in ("forward", "reverse")],
                 )
                 self.assertEqual(
-                    advice["outcome"], "order_agreement" if row["agreed"] else "order_disagreement"
+                    row["agreed"], choices[0]["original_rank"] == choices[1]["original_rank"]
                 )
+
+    def test_odd_middle_position_no_longer_agrees_with_itself(self):
+        from app.triage.advisor import verify_order
+
+        for n in range(2, 6):
+            with self.subTest(size=n):
+                issue = {
+                    **self.issue,
+                    "candidates": [
+                        {**self.issue["candidates"][0], "symbol": f"f_{j}"} for j in range(n)
+                    ],
+                }
+                index = n // 2 + 1
+                fixed = completion(text=json.dumps({"candidate": index}))
+                answer = verify_order(self.client(fixed, fixed), self.root, issue, "test", 2)
+                self.assertIsNone(answer["candidate"])
+                a, b = [json.loads(m["messages"][1]["content"]) for m in self.sent[-2:]]
+                self.assertEqual(a["code"], b["code"])
+                for first, second in zip(a["candidates"], b["candidates"], strict=True):
+                    self.assertNotEqual(first, second)
+                moved = verify_order(
+                    self.client(fixed, completion(text='{"candidate":1}')),
+                    self.root,
+                    issue,
+                    "test",
+                    2,
+                )
+                self.assertEqual(moved["outcome"], "local_conflict")
+                self.assertIsNone(moved["candidate"])
+                self.assertEqual(moved["checks"][1]["original_rank"], index)
+                matching = verify_order(
+                    self.client(
+                        completion(text='{"candidate":1}'),
+                        completion(text=json.dumps({"candidate": n - n // 2 + 1})),
+                    ),
+                    self.root,
+                    issue,
+                    "test",
+                    2,
+                )
+                self.assertEqual(matching["candidate"], 1)
+
+    def test_ambiguous_duplicate_model_keys_are_rejected(self):
+        response = completion(text='{"candidate":2,"candidate":1}')
+        answer = advise(self.client(response), self.root, self.issue, "test", compact=True)
+        self.assertEqual(answer["outcome"], "invalid_output")
+        self.assertIsNone(answer["candidate"])
 
     def test_order_check_skips_unnecessary_calls_and_respects_budget(self):
         from app.triage.advisor import verify_order
@@ -259,3 +306,36 @@ class TriageTests(unittest.TestCase):
         self.assertEqual(len(self.sent), 1)
         self.assertEqual(self.issue["advice"]["outcome"], "http_401")
         self.assertIsNone(self.issue["advice"]["candidate"])
+
+    def test_live_rotation_replay_no_stable_wrong_recommendation(self):
+        from app.triage.advisor import verify_order
+        from bench.challenge import summary
+
+        snapshot = Path(__file__).resolve().parents[1] / "docs/measurements/challenge.json"
+        data = json.loads(snapshot.read_bytes())
+        self.assertEqual(summary(data["rows"]), data["totals"])
+        for row in data["rows"]:
+            with self.subTest(case=row["case"]):
+                n = row["count"]
+                replies = {t["shift"]: t for t in row["trials"]}
+                self.assertEqual(set(replies), set(range(n)))
+                choices = [replies[s] for s in (0, n // 2)]
+                issue = {
+                    **self.issue,
+                    "candidates": [
+                        {**self.issue["candidates"][0], "symbol": f"f_{j}"} for j in range(n)
+                    ],
+                }
+                client = self.client(
+                    *(completion(text=json.dumps({"candidate": t["candidate"]})) for t in choices)
+                )
+                answer = verify_order(client, self.root, issue, "replay", 2)
+                self.assertIsNone(answer["candidate"])
+                self.assertEqual(
+                    answer["outcome"],
+                    "local_conflict" if row["case"] == "catalog_name" else "order_disagreement",
+                )
+                self.assertEqual(
+                    [r["original_rank"] for r in answer["checks"]],
+                    [r["original_rank"] for r in choices],
+                )

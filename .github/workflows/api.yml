@@ -8,13 +8,24 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
       - run: python -m pip install uv
       - run: uv sync --locked
       - name: Run tests with failure localization
-        run: uv run --locked python -m app.triage
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            uv run --locked python -m app.triage --probe-base 'HEAD^'
+          else
+            uv run --locked python -m app.triage
+          fi
+      - name: Show test evidence even on red builds
+        if: always() && hashFiles('triage.json') != ''
+        run: uv run --locked python -m app.triage.summary
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -24,6 +35,10 @@ jobs:
           if-no-files-found: error
       - run: uv run --locked python -m app.demo
       - run: uv run --locked python -m app.restart_demo
+      - name: Confirm one real Git hunk and reject a second-failure confounder
+        run: |
+          uv run --locked python -m bench.git_demo
+          uv run --locked python -m bench.git_demo --two-faults
       - name: Reproduce six known regressions in isolated directories
         run: uv run --locked python -m bench.run
       - name: Check deterministic ranking and context size

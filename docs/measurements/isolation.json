@@ -1,0 +1,645 @@
+{
+  "model": null,
+  "commit": "56b174970476ad54da418f827d5969a970160fcd",
+  "run": "https://github.com/DESTINY-QAQ/codecrafters-claude-code-python/actions/runs/52553246733",
+  "totals": {
+    "cases": 8,
+    "hit": 8,
+    "trials": 64,
+    "elapsed_ms": 59320
+  },
+  "rows": [
+    {
+      "case": "retry_units",
+      "hit": true,
+      "target": 42,
+      "trials": [
+        {
+          "phase": "current",
+          "failures": 2,
+          "active": 18
+        },
+        {
+          "phase": "base",
+          "failures": 0,
+          "active": 18
+        },
+        {
+          "phase": "remove_one",
+          "failures": 0,
+          "active": 18,
+          "edit": 1
+        },
+        {
+          "phase": "remove_one",
+          "failures": 2,
+          "active": 18,
+          "edit": 2
+        },
+        {
+          "phase": "remove_one",
+          "failures": 2,
+          "active": 18,
+          "edit": 3
+        },
+        {
+          "phase": "only_suspect",
+          "failures": 2,
+          "active": 18
+        },
+        {
+          "phase": "repeat_removal",
+          "failures": 0,
+          "active": 18
+        },
+        {
+          "phase": "repeat_current",
+          "failures": 2,
+          "active": 18
+        }
+      ],
+      "outcome": "isolated",
+      "location": {
+        "path": "app/runtime.py",
+        "line": 42,
+        "new_lines": 1,
+        "old_lines": 1
+      },
+      "changes": [
+        {
+          "path": "app/runtime.py",
+          "line": 42,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/runtime.py",
+          "line": 119,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/runtime.py",
+          "line": 213,
+          "new_lines": 1,
+          "old_lines": 1
+        }
+      ],
+      "change_count": 3,
+      "elapsed_ms": 8341
+    },
+    {
+      "case": "tool_errors",
+      "hit": true,
+      "target": 111,
+      "trials": [
+        {
+          "phase": "current",
+          "failures": 1,
+          "active": 18
+        },
+        {
+          "phase": "base",
+          "failures": 0,
+          "active": 18
+        },
+        {
+          "phase": "remove_one",
+          "failures": 0,
+          "active": 18,
+          "edit": 1
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 18,
+          "edit": 2
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 18,
+          "edit": 3
+        },
+        {
+          "phase": "only_suspect",
+          "failures": 1,
+          "active": 18
+        },
+        {
+          "phase": "repeat_removal",
+          "failures": 0,
+          "active": 18
+        },
+        {
+          "phase": "repeat_current",
+          "failures": 1,
+          "active": 18
+        }
+      ],
+      "outcome": "isolated",
+      "location": {
+        "path": "app/runtime.py",
+        "line": 111,
+        "new_lines": 1,
+        "old_lines": 1
+      },
+      "changes": [
+        {
+          "path": "app/runtime.py",
+          "line": 111,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/runtime.py",
+          "line": 119,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/runtime.py",
+          "line": 213,
+          "new_lines": 1,
+          "old_lines": 1
+        }
+      ],
+      "change_count": 3,
+      "elapsed_ms": 8142
+    },
+    {
+      "case": "resume_plan",
+      "hit": true,
+      "target": 90,
+      "trials": [
+        {
+          "phase": "current",
+          "failures": 1,
+          "active": 12
+        },
+        {
+          "phase": "base",
+          "failures": 0,
+          "active": 12
+        },
+        {
+          "phase": "remove_one",
+          "failures": 0,
+          "active": 12,
+          "edit": 1
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 12,
+          "edit": 2
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 12,
+          "edit": 3
+        },
+        {
+          "phase": "only_suspect",
+          "failures": 1,
+          "active": 12
+        },
+        {
+          "phase": "repeat_removal",
+          "failures": 0,
+          "active": 12
+        },
+        {
+          "phase": "repeat_current",
+          "failures": 1,
+          "active": 12
+        }
+      ],
+      "outcome": "isolated",
+      "location": {
+        "path": "app/runtime.py",
+        "line": 90,
+        "new_lines": 1,
+        "old_lines": 1
+      },
+      "changes": [
+        {
+          "path": "app/runtime.py",
+          "line": 90,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/runtime.py",
+          "line": 119,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/runtime.py",
+          "line": 213,
+          "new_lines": 1,
+          "old_lines": 1
+        }
+      ],
+      "change_count": 3,
+      "elapsed_ms": 8542
+    },
+    {
+      "case": "resume_usage",
+      "hit": true,
+      "target": 92,
+      "trials": [
+        {
+          "phase": "current",
+          "failures": 1,
+          "active": 12
+        },
+        {
+          "phase": "base",
+          "failures": 0,
+          "active": 12
+        },
+        {
+          "phase": "remove_one",
+          "failures": 0,
+          "active": 12,
+          "edit": 1
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 12,
+          "edit": 2
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 12,
+          "edit": 3
+        },
+        {
+          "phase": "only_suspect",
+          "failures": 1,
+          "active": 12
+        },
+        {
+          "phase": "repeat_removal",
+          "failures": 0,
+          "active": 12
+        },
+        {
+          "phase": "repeat_current",
+          "failures": 1,
+          "active": 12
+        }
+      ],
+      "outcome": "isolated",
+      "location": {
+        "path": "app/runtime.py",
+        "line": 92,
+        "new_lines": 1,
+        "old_lines": 1
+      },
+      "changes": [
+        {
+          "path": "app/runtime.py",
+          "line": 92,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/runtime.py",
+          "line": 119,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/runtime.py",
+          "line": 213,
+          "new_lines": 1,
+          "old_lines": 1
+        }
+      ],
+      "change_count": 3,
+      "elapsed_ms": 8542
+    },
+    {
+      "case": "catalog_name",
+      "hit": true,
+      "target": 57,
+      "trials": [
+        {
+          "phase": "current",
+          "failures": 1,
+          "active": 15
+        },
+        {
+          "phase": "base",
+          "failures": 0,
+          "active": 15
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 15,
+          "edit": 1
+        },
+        {
+          "phase": "remove_one",
+          "failures": 0,
+          "active": 15,
+          "edit": 2
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 15,
+          "edit": 3
+        },
+        {
+          "phase": "only_suspect",
+          "failures": 1,
+          "active": 15
+        },
+        {
+          "phase": "repeat_removal",
+          "failures": 0,
+          "active": 15
+        },
+        {
+          "phase": "repeat_current",
+          "failures": 1,
+          "active": 15
+        }
+      ],
+      "outcome": "isolated",
+      "location": {
+        "path": "app/main.py",
+        "line": 57,
+        "new_lines": 1,
+        "old_lines": 1
+      },
+      "changes": [
+        {
+          "path": "app/main.py",
+          "line": 35,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/main.py",
+          "line": 57,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/main.py",
+          "line": 66,
+          "new_lines": 1,
+          "old_lines": 1
+        }
+      ],
+      "change_count": 3,
+      "elapsed_ms": 4533
+    },
+    {
+      "case": "catalog_whitespace",
+      "hit": true,
+      "target": 62,
+      "trials": [
+        {
+          "phase": "current",
+          "failures": 1,
+          "active": 15
+        },
+        {
+          "phase": "base",
+          "failures": 0,
+          "active": 15
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 15,
+          "edit": 1
+        },
+        {
+          "phase": "remove_one",
+          "failures": 0,
+          "active": 15,
+          "edit": 2
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 15,
+          "edit": 3
+        },
+        {
+          "phase": "only_suspect",
+          "failures": 1,
+          "active": 15
+        },
+        {
+          "phase": "repeat_removal",
+          "failures": 0,
+          "active": 15
+        },
+        {
+          "phase": "repeat_current",
+          "failures": 1,
+          "active": 15
+        }
+      ],
+      "outcome": "isolated",
+      "location": {
+        "path": "app/main.py",
+        "line": 62,
+        "new_lines": 1,
+        "old_lines": 1
+      },
+      "changes": [
+        {
+          "path": "app/main.py",
+          "line": 35,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/main.py",
+          "line": 62,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/main.py",
+          "line": 66,
+          "new_lines": 1,
+          "old_lines": 1
+        }
+      ],
+      "change_count": 3,
+      "elapsed_ms": 4534
+    },
+    {
+      "case": "command_receipt",
+      "hit": true,
+      "target": 142,
+      "trials": [
+        {
+          "phase": "current",
+          "failures": 1,
+          "active": 18
+        },
+        {
+          "phase": "base",
+          "failures": 0,
+          "active": 18
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 18,
+          "edit": 1
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 18,
+          "edit": 2
+        },
+        {
+          "phase": "remove_one",
+          "failures": 0,
+          "active": 18,
+          "edit": 3
+        },
+        {
+          "phase": "only_suspect",
+          "failures": 1,
+          "active": 18
+        },
+        {
+          "phase": "repeat_removal",
+          "failures": 0,
+          "active": 18
+        },
+        {
+          "phase": "repeat_current",
+          "failures": 1,
+          "active": 18
+        }
+      ],
+      "outcome": "isolated",
+      "location": {
+        "path": "app/tools.py",
+        "line": 142,
+        "new_lines": 1,
+        "old_lines": 1
+      },
+      "changes": [
+        {
+          "path": "app/tools.py",
+          "line": 56,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/tools.py",
+          "line": 60,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/tools.py",
+          "line": 142,
+          "new_lines": 1,
+          "old_lines": 1
+        }
+      ],
+      "change_count": 3,
+      "elapsed_ms": 8141
+    },
+    {
+      "case": "result_replay",
+      "hit": true,
+      "target": 84,
+      "trials": [
+        {
+          "phase": "current",
+          "failures": 1,
+          "active": 12
+        },
+        {
+          "phase": "base",
+          "failures": 0,
+          "active": 12
+        },
+        {
+          "phase": "remove_one",
+          "failures": 0,
+          "active": 12,
+          "edit": 1
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 12,
+          "edit": 2
+        },
+        {
+          "phase": "remove_one",
+          "failures": 1,
+          "active": 12,
+          "edit": 3
+        },
+        {
+          "phase": "only_suspect",
+          "failures": 1,
+          "active": 12
+        },
+        {
+          "phase": "repeat_removal",
+          "failures": 0,
+          "active": 12
+        },
+        {
+          "phase": "repeat_current",
+          "failures": 1,
+          "active": 12
+        }
+      ],
+      "outcome": "isolated",
+      "location": {
+        "path": "app/runtime.py",
+        "line": 84,
+        "new_lines": 1,
+        "old_lines": 1
+      },
+      "changes": [
+        {
+          "path": "app/runtime.py",
+          "line": 84,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/runtime.py",
+          "line": 119,
+          "new_lines": 1,
+          "old_lines": 1
+        },
+        {
+          "path": "app/runtime.py",
+          "line": 213,
+          "new_lines": 1,
+          "old_lines": 1
+        }
+      ],
+      "change_count": 3,
+      "elapsed_ms": 8545
+    }
+  ]
+}
