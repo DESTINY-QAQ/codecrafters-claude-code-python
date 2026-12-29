@@ -125,3 +125,26 @@ def advise(client, root, issue, model, *, full=False, max_requests=2, compact=Fa
         )
     result.update(task.stats.summary(status, time.monotonic() - task.started))
     return result
+
+
+def verify_order(client, root, issue, model, budget):
+    """Require agreement on function identity, never on a visible list position."""
+    candidates = issue["candidates"]
+    result = {"candidate": None, "requests": 0, "checks": []}
+    if len(candidates) < 2:
+        return {**result, "outcome": "no_alternative"}
+    if budget < 2:
+        return {**result, "outcome": "budget_exhausted"}
+    for reverse in (False, True):
+        view = {**issue, "candidates": candidates[::-1] if reverse else candidates}
+        reply = advise(client, root, view, model, compact=True, max_requests=1)
+        result["requests"] += reply["requests"]
+        result["checks"].append(reply)
+        number = reply["candidate"]
+        if number is None:
+            return {**result, "outcome": reply["outcome"]}
+        reply["original_rank"] = len(candidates) + 1 - number if reverse else number
+    a, b = result["checks"]
+    if a["original_rank"] != b["original_rank"]:
+        return {**result, "outcome": "order_disagreement"}
+    return {**result, "candidate": a["original_rank"], "outcome": "order_agreement"}

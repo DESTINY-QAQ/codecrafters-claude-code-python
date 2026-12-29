@@ -4,6 +4,23 @@
 
 [工程案例与三分钟演示](docs/api-reliability.md) · [请求与工具循环](app/runtime.py) · [本地 HTTP 验收](tests/test_http_cli.py)
 
+## CI 失败定位与模型复核
+
+当一条测试同时涉及文件写入、429 重试与 Token 计量，如何找出先查哪个函数？诊断器对比通过和失败测试覆盖的代码，结合断言字段和异常栈给出最多 5 个候选与复测命令。默认离线运行。模型只在明确启用时参与复核，不能执行工具或改变测试结论。
+
+```powershell
+uv sync --locked
+uv run --locked python -m app.triage.demo
+uv run --locked python -m app.triage.demo read_result
+uv run --locked python -m app.triage
+```
+
+前两条演示分别复现定位成功和首选失误，全部改动只发生在临时副本。最后一条命令运行测试并生成 triage.json。
+
+**真实推理实验**　GitHub Actions 临时运行 Qwen2.5-Coder-1.5B，共 24 次 API 请求。6 个注入故障中，本地首选命中 4 个，前五覆盖全部。第一轮片段输入减少 78.91%，模型命中从 3 个降至 2 个。第二轮交换候选顺序后，6 组只有 1 组选中相同函数。因此常规 CI 只用本地诊断，另提供 --verify-order 按需检查判断是否稳定。
+
+[三分钟复现、实验设计与数据边界](docs/ci-diagnosis.md) · [上下文对照](docs/measurements/context.json) · [顺序对照](docs/measurements/order.json)
+
 ## 断点恢复
 
 执行 `uv run --locked python -m app.restart_demo`，观察同一个写文件动作在两个中断时间点的恢复行为。离线演示只使用临时目录和模拟响应。

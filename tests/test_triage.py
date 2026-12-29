@@ -197,3 +197,65 @@ class TriageTests(unittest.TestCase):
             self.assertEqual(main(), 1)
         self.assertNotIn("internal details", stderr.getvalue())
         self.assertEqual(json.loads(dest.read_text())["review"], "provider_error")
+
+    def test_order_probe_maps_visible_index_to_original_function(self):
+        from bench.order import compare
+
+        self.issue["candidates"].append(
+            {**self.issue["candidates"][0], "line": 5, "start": 4, "end": 5, "symbol": "other"}
+        )
+        client = self.client(completion(text='{"candidate":1}'), completion(text='{"candidate":2}'))
+        first = compare(client, self.root, self.issue, False)
+        second = compare(client, self.root, self.issue, True)
+        self.assertEqual(first["original_rank"], 1)
+        self.assertEqual(second["original_rank"], 1)
+        a, b = [json.loads(request["messages"][1]["content"]) for request in self.sent]
+        self.assertNotEqual(a.pop("candidates"), b.pop("candidates"))
+        self.assertEqual(a, b)
+
+    def test_compact_response_cannot_add_rationale(self):
+        client = self.client(completion(text='{"candidate":1,"why":"extra"}'))
+        advice = advise(client, self.root, self.issue, "test", compact=True)
+        self.assertEqual(advice["outcome"], "invalid_output")
+        self.assertIsNone(advice["candidate"])
+
+    def test_order_check_replays_cloud_predictions(self):
+        from app.triage.advisor import verify_order
+
+        snapshot = Path(__file__).resolve().parents[1] / "docs/measurements/order.json"
+        data = json.loads(snapshot.read_text(encoding="utf-8"))
+        for row in data["rows"]:
+            with self.subTest(case=row["case"]):
+                client = self.client(
+                    *[
+                        completion(text=json.dumps({"candidate": row[arm]["candidate"]}))
+                        for arm in ("forward", "reverse")
+                    ]
+                )
+                issue = {**self.issue, "candidates": self.issue["candidates"] * row["count"]}
+                advice = verify_order(client, self.root, issue, "replay", 2)
+                self.assertEqual(advice["requests"], 2)
+                self.assertEqual(
+                    advice["candidate"], row["forward"]["original_rank"] if row["agreed"] else None
+                )
+                self.assertEqual(
+                    advice["outcome"], "order_agreement" if row["agreed"] else "order_disagreement"
+                )
+
+    def test_order_check_skips_unnecessary_calls_and_respects_budget(self):
+        from app.triage.advisor import verify_order
+
+        client = self.client(httpx.Response(401, json={}))
+        self.assertEqual(
+            verify_order(client, self.root, self.issue, "test", 2)["outcome"], "no_alternative"
+        )
+        self.issue["candidates"] *= 2
+        self.assertEqual(
+            verify_order(client, self.root, self.issue, "test", 1)["outcome"], "budget_exhausted"
+        )
+        self.assertEqual(len(self.sent), 0)
+        with contextlib.chdir(self.root):
+            review(self.report, client, "test", 2, check_order=True)
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(self.issue["advice"]["outcome"], "http_401")
+        self.assertIsNone(self.issue["advice"]["candidate"])
