@@ -13,12 +13,14 @@ from openai import OpenAI, OpenAIError
 
 from .advisor import advise, verify_order
 from .localize import CoverageResult, report
+from .probe import from_git
 
 
 def collect(pattern="test*.py"):
     suite = unittest.defaultTestLoader.discover("tests", pattern=pattern)
     runner = unittest.TextTestRunner(resultclass=partial(CoverageResult, root=Path.cwd()))
-    return report(runner.run(suite))
+    run = runner.run(suite)
+    return {**report(run), "observation": run.observation()}
 
 
 def review(result, client, model, budget, *, check_order=False):
@@ -52,6 +54,12 @@ def render(result):
     text = [
         f"Tests: {result['tests_run']} | Passed: {result['passed']} | Failed/error: {result['failures']}"
     ]
+    if probe := result.get("probe"):
+        text.append(f"Change isolation: {probe['outcome']}")
+        if site := probe["location"]:
+            text.append(
+                f"  Reproduced change: {site['path']}:{site['line']} · {len(probe['trials'])} trials"
+            )
     for incident in result["incidents"][:15]:
         first = incident["tests"][0]
         text.append(f"\n{incident['error']} ({len(incident['tests'])} test(s)) {first}")
@@ -84,6 +92,18 @@ def render(result):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pattern", default="test*.py")
+    parser.add_argument(
+        "--probe-base",
+        metavar="REV",
+        help="Rerun trusted tests against individual changes since a local Git revision",
+    )
+    parser.add_argument(
+        "--max-runs",
+        type=int,
+        choices=range(6, 21),
+        default=12,
+        help="Maximum additional test processes",
+    )
     parser.add_argument("--out", type=Path, default=Path("triage.json"))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
@@ -103,7 +123,18 @@ def main():
     result["review"] = "disabled"
     # Always retain the deterministic report, even on interruption or provider error.
     args.out.write_text(json.dumps(result, indent=2), encoding="utf-8")
-    if (args.ask or args.verify_order) and result["incidents"]:
+    if args.probe_base and result["incidents"]:
+        result["probe"] = from_git(
+            Path.cwd(), args.probe_base, args.pattern, result["observation"], args.max_runs
+        )
+        if result["probe"]["outcome"] == "isolated":
+            result["review"] = "skipped_isolated"
+        args.out.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    if (
+        (args.ask or args.verify_order)
+        and result["incidents"]
+        and result["review"] != "skipped_isolated"
+    ):
         key = os.getenv("OPENROUTER_API_KEY")
         if not key:
             result["review"] = "missing_key"

@@ -174,3 +174,4 @@ cython_debug/
 .pypirc
 /triage.json
 /benchmark.json
+/isolation.json

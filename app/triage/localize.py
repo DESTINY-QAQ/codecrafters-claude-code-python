@@ -23,10 +23,28 @@ class CoverageResult(unittest.TextTestResult):
         self.hints = {}
         self.paths = {}
         self.current = None
+        self.started_ids = []
+        self.failure_sites = []
+
+    def observation(self):
+        """Compare equivalent runs without storing assertion values or exception messages."""
+
+        def digest(value):
+            return hashlib.sha256(repr(value).encode()).hexdigest()
+
+        active = self.passed | self.failed.keys()
+        inventory = sorted((name, name in active) for name in self.started_ids)
+        return {
+            "inventory": digest(inventory),
+            "active": len(active),
+            "failures": len(self.failed),
+            "signature": digest((sorted(self.failed.items()), sorted(self.failure_sites))),
+        }
 
     def startTest(self, test):
         super().startTest(test)
         self.current = test.id()
+        self.started_ids.append(self.current)
         self.old_trace = sys.gettrace()
         sys.settrace(self.trace)
 
@@ -71,6 +89,7 @@ class CoverageResult(unittest.TextTestResult):
         test_id = self.current or test.id()
         self.failed[test_id] = err[0].__name__
         assertion = ""
+        site = ("", 0)
         frame = None
         for item in traceback.extract_tb(err[2]):
             path = self.relative(item.filename)
@@ -78,6 +97,8 @@ class CoverageResult(unittest.TextTestResult):
                 frame = (path, item.lineno)
             elif Path(item.filename).name.startswith("test_"):
                 assertion = item.line or ""
+                site = (Path(item.filename).name, item.lineno)
+        self.failure_sites.append((test_id, err[0].__name__, site))
         # Use identifiers locally. Neither raw error messages nor assertion literals leave the runner.
         self.hints[test_id] = (set(re.findall(r"[.]([a-zA-Z_]\w{3,})", assertion)), frame)
 
